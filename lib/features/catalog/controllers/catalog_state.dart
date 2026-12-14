@@ -29,8 +29,8 @@ class CatalogState with ChangeNotifier {
     return _sharedState;
   }
   CatalogState._() {
-    AdInfo? adInfo = AdHelper.adSceneCacheInfo[AdvertisingScene.libraryFeedNative];
-    if(adInfo?.isNotEmpty()==true){
+    AdInfo? adInfo = AdHelper.adForScene(AdvertisingScene.libraryFeedNative);
+    if(adInfo?.isAvailable==true){
       libraryNatoAd.value = adInfo;
     }
     AdHelper.loadSceneAdIfNull(
@@ -69,7 +69,10 @@ class CatalogState with ChangeNotifier {
     });
     AdHelper.adLoadStatusStream.listen((adInfoInputArg) {
       if (adInfoInputArg.scene == AdvertisingScene.libraryFeedNative) {
-        if (adInfoInputArg.loadState == AdLoadStatus.loaded) {
+        if(adInfoInputArg.isRemoved){
+          libraryNatoAd.value = null;
+        }
+        else if (adInfoInputArg.loadState == AdLoadStatus.loaded) {
           libraryNatoAd.value = adInfoInputArg;
           libraryNatoAd.notifyListeners();
         }

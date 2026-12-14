@@ -137,7 +137,7 @@ class AdvertisingCoordinator {
       isNeedUMP: false,
       isAdInvalidAutoFill: false,
     );
-    await RemoteFeatureSettings.getUpdateRemoteAdConfig();
+    if(RemoteFeatureSettings.isRemoteAdConfigGot.value==false) await RemoteFeatureSettings.getUpdateRemoteAdConfig();
     againConfigAllSceneConfig();
 
     AdvertisingDisplayCoordinator.start();
@@ -183,16 +183,15 @@ class AdvertisingCoordinator {
             };
 
             if(adUnitC.type == AdFormatType.banner){
-              adUnitC.size = AdSize(
-                width: (AdHelper.screenWidth-16*2).toInt(),
-                height: (((AdHelper.screenWidth-16*2))*(250/300)).toInt(),
+              adUnitC.size = Size(
+                (AdHelper.screenWidth-16*2).toDouble(),
+                (((AdHelper.screenWidth-16*2))*(250/300)).toDouble(),
               );
             }
           }
         }
       }
     });
-    print(AdHelper.allSceneConfig);
   }
 }
 

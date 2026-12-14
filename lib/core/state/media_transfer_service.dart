@@ -37,10 +37,7 @@ class MediaTransferService {
   static Stream<FileInfo> get downloadStream => _transferEvents.stream;
 
   ///缓存
-  static Future<String?> cache({
-    required FileInfo mediaEntry,
-    PlayerHttpClientInterface? httpClientArg,
-  }) async {
+  static Future<String?> cache({required FileInfo mediaEntry}) async {
     String filePathLocal = await mediaEntry.filePath;
     String cachedMediaPath = await mediaEntry.cacheFilePath;
 
@@ -61,16 +58,23 @@ class MediaTransferService {
       return resultPathLocal;
     }
 
-    String? resourceUrl = await httpClientArg?.getFileUrl(fileInfo: mediaEntry);
-    resourceUrl ??= await httpClientArg?.getFileUrl(fileInfo: mediaEntry);
-    resourceUrl ??= await httpClientArg?.getFileUrl(fileInfo: mediaEntry);
-    if (resourceUrl == null) {
+    PlaybackHttpTransport httpClientLocal = PlaybackHttpTransport();
+    var urlInfo = await httpClientLocal.getFileUrl(fileInfo: mediaEntry);
+    if(urlInfo.url == null){
+      await Future.delayed(Duration(seconds: 1));
+      urlInfo = await httpClientLocal.getFileUrl(fileInfo: mediaEntry);
+    }
+    if(urlInfo.url == null){
+      await Future.delayed(Duration(seconds: 1));
+      urlInfo = await httpClientLocal.getFileUrl(fileInfo: mediaEntry);
+    }
+    if(urlInfo.url == null) {
       return null;
     }
 
     String destinationDirectory = await FileInfo.filesTempDirectoryPath;
     String? cacheDownloadTaskIdLocal = await FlutterDownloader.enqueue(
-      url: resourceUrl,
+      url: urlInfo.url??'',
       headers: {},
       savedDir: destinationDirectory,
       fileName: mediaEntry.fileName,
@@ -148,18 +152,16 @@ class MediaTransferService {
       return resultPathLocal;
     }
     PlaybackHttpTransport httpClientLocal = PlaybackHttpTransport();
-    String? resourceUrl = await httpClientLocal.getFileUrl(
-      fileInfo: mediaEntry,
-    );
-    if (resourceUrl == null) {
-      await Future.delayed(Duration(milliseconds: 200));
-      resourceUrl = await httpClientLocal.getFileUrl(fileInfo: mediaEntry);
+    var urlInfo = await httpClientLocal.getFileUrl(fileInfo: mediaEntry);
+    if(urlInfo.url == null){
+      await Future.delayed(Duration(seconds: 1));
+      urlInfo = await httpClientLocal.getFileUrl(fileInfo: mediaEntry);
     }
-    if (resourceUrl == null) {
-      await Future.delayed(Duration(milliseconds: 200));
-      resourceUrl = await httpClientLocal.getFileUrl(fileInfo: mediaEntry);
+    if(urlInfo.url == null){
+      await Future.delayed(Duration(seconds: 1));
+      urlInfo = await httpClientLocal.getFileUrl(fileInfo: mediaEntry);
     }
-    if (resourceUrl == null) {
+    if(urlInfo.url == null) {
       mediaEntry.downloadStatus = DownloadTaskStatus.failed.index;
       _transferEvents.add(mediaEntry);
       //文件下载地址获取失败
@@ -193,7 +195,7 @@ class MediaTransferService {
 
     String destinationDirectory = await FileInfo.filesTempDirectoryPath;
     String? downloadTaskIdLocal = await FlutterDownloader.enqueue(
-      url: resourceUrl,
+      url: urlInfo.url??'',
       headers: {},
       savedDir: destinationDirectory,
       fileName: mediaEntry.fileName,

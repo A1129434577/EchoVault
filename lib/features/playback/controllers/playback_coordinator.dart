@@ -43,10 +43,7 @@ class PlaybackCoordinator with ChangeNotifier {
           if (MediaTransferService.activeDownloads.values.where((e)=>e.fileId==mediaEntry.fileId).isEmpty &&
               MediaTransferService.activeCacheTasks.values.where((e)=>e.fileId==mediaEntry.fileId).isEmpty) {
             //缓存当前音乐
-            MediaTransferService.cache(
-              mediaEntry: mediaEntry,
-              httpClientArg: PlaybackHttpTransport(),
-            );
+            MediaTransferService.cache(mediaEntry: mediaEntry);
           }
         }
         int currentIndexLocal = player.playMediaList.indexOf(mediaEntry);
@@ -65,10 +62,7 @@ class PlaybackCoordinator with ChangeNotifier {
             if (MediaTransferService.activeDownloads.values.where((e)=>e.fileId==nextFileInfoLocal?.fileId).isEmpty &&
                 MediaTransferService.activeCacheTasks.values.where((e)=>e.fileId==nextFileInfoLocal?.fileId).isEmpty) {
               //缓存下一个音乐
-              MediaTransferService.cache(
-                mediaEntry: nextFileInfoLocal,
-                httpClientArg: PlaybackHttpTransport(),
-              );
+              MediaTransferService.cache(mediaEntry: nextFileInfoLocal);
             }
           }
         }
@@ -161,36 +155,25 @@ class PlaybackCoordinator with ChangeNotifier {
     super.dispose();
   }
 
-  Future<String?> fetchMediaDetail(FileInfo mediaEntry) async {
+  Future<({String? error, String? url})> fetchMediaDetail(FileInfo mediaEntry) async {
     Map<String, dynamic>? requestParameters = {'videoId': mediaEntry.fileId};
     dynamic response = await MusicCatalogGateway.post(
       resourceUrl: MusicCatalogEndpoints.playbackInfo,
       pramsArg: requestParameters,
+      isMusicArg: false,//调用youtube的接口而不是music,似乎youtube的接口+app的params参数的gAQB8AUBygYQNTIxNTJCNDk0NkMyRjczRg%3D%3D要求机器人验证概率低点
       isAppArg: true,
     );
-    String? resourceUrl = ParserHelper.parse<String>(
-      response,
-      PlaybackQueueParserKeys.audioStreamPath,
-    );
-    resourceUrl ??= ParserHelper.parse<String>(
-      response,
-      PlaybackQueueParserKeys.liveStreamPath,
-    );
-    String? channelIdLocal = ParserHelper.parse<String>(
-      response,
-      PlaybackQueueParserKeys.channelIdPath,
-    );
-    String? authorLocal = ParserHelper.parse<String>(
-      response,
-      PlaybackQueueParserKeys.authorPath,
-    );
-    if (resourceUrl != null || channelIdLocal != null) {
-      mediaEntry.url = resourceUrl;
-      mediaEntry.uid = channelIdLocal;
-      mediaEntry.userName = authorLocal;
-      MediaRepository.addFileInfo(mediaEntry);
-    }
-    return resourceUrl;
+    String? url = ParserHelper.parse<String>(response, PlaybackQueueParserKeys.audioStreamPath);
+    url ??= ParserHelper.parse<String>(response, PlaybackQueueParserKeys.liveStreamPath);
+    String? channelId = ParserHelper.parse<String>(response, PlaybackQueueParserKeys.channelIdPath);
+    String? author = ParserHelper.parse<String>(response, PlaybackQueueParserKeys.authorPath);
+    String? error = ParserHelper.parse<String>(response, PlaybackQueueParserKeys.reason)??ParserHelper.parse<String>(response, PlaybackQueueParserKeys.status);
+    mediaEntry.url = url;
+    mediaEntry.uid = channelId;
+    mediaEntry.userName = author;
+    mediaEntry.error = error;
+    await MediaRepository.addFileInfo(mediaEntry);
+    return (url: url, error: error);
   }
 }
 
@@ -206,4 +189,13 @@ class PlaybackQueueParserKeys {
   //大概率是该歌曲的歌手id
   static List channelIdPath = ['videoDetails', 'channelId'];
   static List authorPath = ['videoDetails', 'author'];
+  static List reason = [
+    'playabilityStatus',
+    'reason',
+  ];
+
+  static List status = [
+    'playabilityStatus',
+    'status',
+  ];
 }

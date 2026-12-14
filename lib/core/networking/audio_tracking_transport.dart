@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:player_base/http/network_manager.dart';
+import 'package:player_base/http/app_network.dart';
 import 'package:player_base/models/file_info.dart';
 import 'package:echo_vault/core/networking/music_catalog_gateway.dart';
 import 'package:echo_vault/core/parsing/parser_helper.dart';
@@ -93,7 +93,7 @@ class AudioTrackingTransport {
         "&cver=${MusicCatalogGateway.musicWebContext['context']?['client']?['clientVersion']}";
     if (playbackUrlLocal != null) {
       playbackUrlLocal += pathLocal;
-      await NetworkManager.instance.requestMethod(
+      await AppNetwork.request(
         url: playbackUrlLocal,
         method: 'get',
         headers: headersLocal,
@@ -105,7 +105,7 @@ class AudioTrackingTransport {
           "&state='playing'"
           "&st=$startLocal"
           "&et=$endLocal";
-      await NetworkManager.instance.requestMethod(
+      await AppNetwork.request(
         url: watchTimeUrlValueLocal,
         method: 'get',
         headers: headersLocal,

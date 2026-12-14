@@ -33,7 +33,7 @@ class MusicCatalogGateway {
     'context': {
       'client': {
         'clientName': 'WEB_REMIX',
-        'clientVersion': '1.20260220.00.00',
+        'clientVersion': '1.20260407.02.00',
       },
     },
   };
@@ -44,9 +44,16 @@ class MusicCatalogGateway {
     },
   };
   static Map mobileAppContext = {
-    'context': {
-      'client': {'clientName': 'ANDROID', 'clientVersion': '21.06.252'},
+    "context": {
+      "client": {
+        "clientName": "ANDROID",
+        "clientVersion": "21.46.528",
+        "platform": "MOBILE"
+      }
     },
+    "params": "2AMB",
+    "contentCheckOk": true,
+    "racyCheckOk": true,
   };
   //针对某个特定url的请求参数<url:prams>
   static Map<String, Map> endpointOverrides = {};
@@ -135,7 +142,9 @@ class MusicCatalogGateway {
     }
 
     String? vdLocal = await visitorData;
-    if (vdLocal != null) {
+    if (vdLocal != null && isAppArg != true) {
+      //是app（播放）接口的时候参数和header都不能传visitorData，不然容易判定为机器人
+      //但是不传visitorData首页又不能根据播放记录推荐歌曲，所以这是个死结，优先保证能播（app时不传visitorData）
       postPramsLocal['context']['client']['visitorData'] = vdLocal;
     }
     postPramsLocal['context']['client']['hl'] = languageCode;
@@ -143,7 +152,7 @@ class MusicCatalogGateway {
 
     postPramsLocal.addAll(pramsArg);
 
-    return await NetworkManager.instance.requestMethod(
+    return await AppNetwork.request(
       url: resourceUrl,
       method: 'post',
       body: postPramsLocal,

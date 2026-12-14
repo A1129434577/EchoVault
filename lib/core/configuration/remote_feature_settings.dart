@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:echo_vault/core/networking/music_catalog_gateway.dart';
 import 'package:echo_vault/features/launch/controllers/launch_state.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
@@ -19,8 +20,10 @@ import 'package:echo_vault/core/utilities/notification_helper.dart';
 import 'package:echo_vault/utils/string_cipher.dart';
 
 class RemoteFeatureSettings {
-  static Completer remoteServiceReady = Completer();
+  static final String appPramsKey = 'play_prams';
+  static final String webPramsKey = 'web_prams';
   static Completer remoteServiceUpdated = Completer();
+  static ValueNotifier<bool> isRemoteAdConfigGot = ValueNotifier(false);
 
   static Future<void> getUpdateRemoteAdConfig({
     String? adConfigArg,
@@ -44,6 +47,7 @@ class RemoteFeatureSettings {
   }
 
   static Future<void> init() async {
+    await _initCacheConfig();
     if (await EventsInfoUtil.isFirstIn) {
       _initializeRecommendList();
     }
@@ -51,10 +55,6 @@ class RemoteFeatureSettings {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
-      if (remoteServiceReady.isCompleted == false) {
-        remoteServiceReady.complete();
-      }
-
       FirebaseRemoteConfig firebaseConfigLocal = FirebaseRemoteConfig.instance;
       firebaseConfigLocal
           .setConfigSettings(
@@ -88,8 +88,31 @@ class RemoteFeatureSettings {
       String adConfigLocal = FirebaseRemoteConfig.instance.getString(
         'all_config',
       );
+      isRemoteAdConfigGot.value = true;
       getUpdateRemoteAdConfig(adConfigArg: adConfigLocal);
     } catch (_) {}
+
+    ///请求接口参数云控
+    SharedPreferences? sp;
+    try{
+      sp = await SharedPreferences.getInstance();
+    }finally{}
+    try{
+      String playConfigJson = FirebaseRemoteConfig.instance.getString(appPramsKey);
+      if(playConfigJson.isNotEmpty) {
+        Map playConfig = jsonDecode(playConfigJson);
+        MusicCatalogGateway.mobileAppContext = playConfig;
+        sp.setString(appPramsKey, playConfigJson);
+      }
+    }catch(_){}
+    try{
+      String webConfigJson = FirebaseRemoteConfig.instance.getString(webPramsKey);
+      if(webConfigJson.isNotEmpty) {
+        Map webConfig = jsonDecode(webConfigJson);
+        MusicCatalogGateway.musicWebContext = webConfig;
+        sp.setString(webPramsKey, webConfigJson);
+      }
+    }catch(_){}
 
     ///本地推送云控
     try {
@@ -136,6 +159,22 @@ class RemoteFeatureSettings {
       DiscoveryState.instance.recommendList.value = suggestedItems;
     } catch (_) {}
   }
+
+  static _initCacheConfig() async {
+    try{
+      SharedPreferences? sp = await SharedPreferences.getInstance();
+      String? playConfigJson = sp.getString(appPramsKey);
+      if(playConfigJson?.isNotEmpty == true) {
+        Map playConfig = jsonDecode(playConfigJson!);
+        MusicCatalogGateway.mobileAppContext = playConfig;
+      }
+      String? webConfigJson = sp.getString(webPramsKey);
+      if(webConfigJson?.isNotEmpty == true) {
+        Map webConfig = jsonDecode(webConfigJson!);
+        MusicCatalogGateway.musicWebContext = webConfig;
+      }
+    }catch(_){}
+  }
 }
 
 class RemoteAdUnitParser {
@@ -163,7 +202,7 @@ class AdRemoteParser {
   static AdRemoteConfig fromJson(Map jsonArg) {
     Map<AdScene, List<AdUnitRemoteConfig>> adSceneConfigLocal = {};
     jsonArg.forEach((keyInputArg, currentValue) {
-      AdScene? adSceneLocal = AdScene.fromName(keyInputArg);
+      AdScene? adSceneLocal = AdHelper.sceneFromName(keyInputArg);
       if (adSceneLocal != null) {
         List configListLocal = currentValue;
         List<AdUnitRemoteConfig> adUnitListLocal = configListLocal.cast<Map>().map((entry) {
@@ -179,7 +218,7 @@ class AdRemoteParser {
     return AdRemoteConfig(
       adSceneConfig: adSceneConfigLocal,
       adIntervalSeconds: jsonArg['adinterval'],
-      loadTimeOut: 30,
+      loadTimeOut: 50,
     );
   }
 }

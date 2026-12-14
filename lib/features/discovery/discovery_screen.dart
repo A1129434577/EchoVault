@@ -52,6 +52,16 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
       UpgradeDialog.show();
     });
+    //前台监听
+    FGBGEvents.instance.stream.listen((type) {
+      if (type == FGBGType.foreground) {
+        if(controller.resourceFileGroupList.value.isNotEmpty != true) {
+          controller.reloadResource();
+          controller.refreshController.callRefresh();
+        }
+      }
+    });
+    controller.reloadResource();
     controller.fetchAllLocalData().
     catchError((e){}).
     then((e) async {
@@ -76,7 +86,7 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                 Expanded(
                   child: PagedRefreshView(
                     onRefresh: () {
-                      return controller.reloadResource();
+                      return controller.reloadResource(showToast: true);
                     },
                     onLoading: () {
                       return controller.fetchMoreResource();

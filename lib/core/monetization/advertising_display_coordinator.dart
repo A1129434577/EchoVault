@@ -1,4 +1,3 @@
-import 'package:player_base/utils/debounce_util.dart';
 import 'package:player_playback/player_playback.dart';
 import 'package:echo_vault/core/monetization/advertising_coordinator.dart';
 import 'package:echo_vault/shared/dialogs/new_collection_dialog.dart';
@@ -82,8 +81,9 @@ class AdvertisingDisplayCoordinator {
 
   static void start() async {
     //前后台监听
-    AppLifecycleObserver.lifecycleStream.listen((stateArg) {
-      if (stateArg == AppLifecycleState.foreground) {
+    FGBGEvents.instance.stream.listen((type) async {
+      if (type == FGBGType.foreground) {
+        await Future.delayed(Duration(seconds: 1));
         showScene(
           scene: AdvertisingScene.appLaunch,
           detailScene: AdvertisingDetailScene.warmResume,
@@ -148,7 +148,7 @@ class AdvertisingDisplayCoordinator {
     });
 
     ///网络请求监听
-    NetworkManager.httpStatusStream.listen((httpStatusInputArg) {
+    AppNetwork.httpStatusStream.listen((httpStatusInputArg) {
       if (httpStatusInputArg.status == AppNetworkState.loading) {
         //搜索主页接口
         if (httpStatusInputArg.url ==

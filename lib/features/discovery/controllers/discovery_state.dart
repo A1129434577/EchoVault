@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -47,7 +48,6 @@ class DiscoveryState with ChangeNotifier {
   //请求更多分页的参数
   String? _continuation;
 
-  bool isRefreshing = false;
   factory DiscoveryState() {
     return _sharedState;
   }
@@ -216,9 +216,9 @@ class DiscoveryState with ChangeNotifier {
     return collections;
   }
 
-  Future reloadResource({String? mediaOrigin = 'drop_down'}) async {
-    if (isRefreshing) {
-      return;
+  Future reloadResource({String? mediaOrigin = 'drop_down', bool? fore, bool? showToast}) async {
+    if(loadCompleter?.isCompleted==false && fore != true){
+      return loadCompleter!.future.timeout(Duration(seconds: 10), onTimeout: ()=>IndicatorResult.fail);
     }
     return await _fetchResource(mediaOrigin: mediaOrigin);
   }
@@ -265,8 +265,10 @@ class DiscoveryState with ChangeNotifier {
     }catch(_){}
   }
 
-  Future _fetchResource({String? continuationArg, String? mediaOrigin}) async {
-    isRefreshing = true;
+  Completer<IndicatorResult>? loadCompleter;
+  Future _fetchResource({String? continuationArg, String? mediaOrigin, bool? showToast}) async {
+    Completer<IndicatorResult> completer = Completer();
+    loadCompleter = completer;
     Map<String, dynamic>? requestParameters = {'browseId': 'FEmusic_home'};
     //source是自定义埋点字段，和接口无关
     requestParameters['_source'] = mediaOrigin;
@@ -290,72 +292,68 @@ class DiscoveryState with ChangeNotifier {
       }
     }
 
-    List? itemSectionsLocal = ParserHelper.parse<List>(
-      response,
-      SectionListParserKeys.itemSectionRendererPath,
-    );
+
 
     String? newContinuationLocal;
+    List groupItemInfos = [];
     if (continuationArg == null) {
-      _originalResourceList.clear();
-      resourceFileGroupList.value.clear();
       //将下一页的分页请求参数保存下来
       newContinuationLocal = ParserHelper.parse<String>(
         response,
         SectionListParserKeys.initContinuationPath,
       );
-      _continuation = newContinuationLocal;
-      response = ParserHelper.parse<List>(
+      groupItemInfos = ParserHelper.parse<List>(
         response,
         SectionListParserKeys.initResourceListPath,
-      );
-      if (response == null ||
-          (itemSectionsLocal is List && itemSectionsLocal.isEmpty)) {
-        if (response != null) {
-          MessageOverlay.presentSuccess('Refresh complete.'.translate);
-        } else {
-          MessageOverlay.presentWarning(
-            'Connection issue. Please try again later.'.translate,
-          );
-        }
+      )??[];
+      List itemSectionsLocal = ParserHelper.parse<List>(
+        response,
+        SectionListParserKeys.itemSectionRendererPath,
+      )??[];
+      if(itemSectionsLocal.isEmpty){
+        isYoutubeMusicEnable.value = true;
+      }else{
+        //不为空说明不支持music,继续请求youtube
+        isYoutubeMusicEnable.value = false;
+        groupItemInfos = await _fetchYTResource(mediaOrigin: mediaOrigin);
+      }
+
+      if(groupItemInfos.isNotEmpty) {
+        _originalResourceList.clear();
+        resourceFileGroupList.value.clear();
+        if(showToast == true) MessageOverlay.presentSuccess('Refreshed complete.'.translate);
       }
     } else {
       newContinuationLocal = ParserHelper.parse<String>(
         response,
         SectionListParserKeys.moreContinuationPath,
       );
-      if (newContinuationLocal != null) {
-        _continuation = newContinuationLocal;
-      }
-      response = ParserHelper.parse<List>(
+      groupItemInfos = ParserHelper.parse<List>(
         response,
         SectionListParserKeys.moreResourceListPath,
-      );
+      )??[];
+    }
+    _continuation = newContinuationLocal;
+    _originalResourceList.addAll(groupItemInfos);
+    List<MediaCollection> list = [];
+    if(isYoutubeMusicEnable.value){
+      list = await SharedParser.decodeContents(groupItemInfos, mediaOrigin: MediaOrigin.onlineHome);
+    }else{
+      list = await MusicCatalogParser.decodeHomeContents(groupItemInfos, mediaOrigin: MediaOrigin.onlineHome);
     }
 
-    if (itemSectionsLocal is List && itemSectionsLocal.isNotEmpty) {
-      await _fetchYTResource(mediaOrigin: mediaOrigin);
-      return;
-    }
-    isRefreshing = false;
-    isYoutubeMusicEnable.value = true;
-    response ??= [];
-    _originalResourceList.addAll(response);
-    List<MediaCollection> entries = await SharedParser.decodeContents(
-      response,
-      mediaOrigin: MediaOrigin.onlineHome,
-    );
-    resourceFileGroupList.value.addAll(entries);
+    resourceFileGroupList.value.addAll(list);
     resourceFileGroupList.notifyListeners();
     _cacheResourceData();
     if (newContinuationLocal == null) {
-      return IndicatorResult.noMore;
+      completer.complete(IndicatorResult.noMore);
+      return completer.future;
     }
+    completer.complete(IndicatorResult.success);
+    return completer.future;
   }
 
   Future _fetchYTResource({String? mediaOrigin}) async {
-    isYoutubeMusicEnable.value = false;
-
     Map<String, dynamic>? requestParameters = {
       'browseId': 'UC-9-kyTW8ZkZNDHQJ6FgpwQ',
     };
@@ -366,7 +364,6 @@ class DiscoveryState with ChangeNotifier {
       pramsArg: requestParameters,
       isMusicArg: false,
     );
-    isRefreshing = false;
     //更新全局的visitorData
     if ((await MusicCatalogGateway.visitorData) == null) {
       final visitorDataLocal = ParserHelper.parse<String>(
@@ -377,29 +374,10 @@ class DiscoveryState with ChangeNotifier {
         MusicCatalogGateway.visitorData = visitorDataLocal;
       }
     }
-    if (response != null) {
-      MessageOverlay.presentSuccess('Refresh complete.'.translate);
-    } else {
-      MessageOverlay.presentWarning(
-        'Connection issue. Please try again later.'.translate,
-      );
-    }
-    response =
-        ParserHelper.parse<List>(
-          response,
-          DiscoveryCatalogParserKeys.resourceListPath,
-        ) ??
-        [];
-
-    _originalResourceList = response;
-    List<MediaCollection> entries = await MusicCatalogParser.decodeHomeContents(
-      response,
-      mediaOrigin: MediaOrigin.onlineHome,
-    );
-    resourceFileGroupList.value = entries;
-    resourceFileGroupList.notifyListeners();
-    _cacheResourceData();
-    return IndicatorResult.noMore;
+    response = ParserHelper.parse<List>(response,
+      DiscoveryCatalogParserKeys.resourceListPath,
+    ) ?? [];
+    return response;
   }
 
   //恢复之前的播放

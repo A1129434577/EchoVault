@@ -54,14 +54,14 @@ class PlaybackScreenState with ChangeNotifier {
   final Player player = PlayerPlayback.instance.player;
   final ValueNotifier<AdInfo?> playNatoAd = ValueNotifier(null);
 
-  StreamSubscription? _adLoadSubscription;
+  StreamSubscription? _adSubscription;
 
   final FileInfo? mediaDetails;
 
   String? playlistId;
   PlaybackScreenState({this.mediaDetails}) {
-    AdInfo? adInfo = AdHelper.adSceneCacheInfo[AdvertisingScene.playbackNative];
-    if(adInfo?.isNotEmpty()==true){
+    AdInfo? adInfo = AdHelper.adForScene(AdvertisingScene.playbackNative);
+    if(adInfo?.isAvailable==true){
       playNatoAd.value = adInfo;
     }
 
@@ -69,9 +69,12 @@ class PlaybackScreenState with ChangeNotifier {
       scene: AdvertisingScene.playbackNative,
       detailScene: AdvertisingDetailScene.playback,
     );
-    _adLoadSubscription = AdHelper.adLoadStatusStream.listen((adInfoInputArg) {
+    _adSubscription = AdHelper.adLoadStatusStream.listen((adInfoInputArg) {
       if (adInfoInputArg.scene == AdvertisingScene.playbackNative) {
-        if (adInfoInputArg.loadState == AdLoadStatus.loaded) {
+        if(adInfoInputArg.isRemoved){
+          playNatoAd.value = null;
+        }
+        else if (adInfoInputArg.loadState == AdLoadStatus.loaded) {
           playNatoAd.value = adInfoInputArg;
         }
       }
@@ -80,7 +83,7 @@ class PlaybackScreenState with ChangeNotifier {
 
   @override
   void dispose() {
-    _adLoadSubscription?.cancel();
+    _adSubscription?.cancel();
     super.dispose();
   }
 

@@ -61,20 +61,18 @@ dependencies:
     git:
       url: git@github.com:A1129434577/zy_common.git
       path: player_base
-      ref: main
-    version: ^2.0.9
+    version: ^2.2.6
   player_playback:
     git:
       url: git@github.com:A1129434577/zy_common.git
       path: player_playback
-      ref: main
-    version: ^1.7.2
+    version: ^1.7.8
   ad:
     git:
       url: git@github.com:A1129434577/zy_common.git
       path: ad
-      ref: ad_admob_pure
-    version: ^5.7.0
+      ref: admob
+    version: ^6.3.1
 
 dev_dependencies:
   flutter_test:

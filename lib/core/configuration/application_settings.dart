@@ -16,8 +16,8 @@ class ApplicationSettings {
     );
 
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-    AppLifecycleObserver.lifecycleStream.listen((stateArg) {
-      if (stateArg == AppLifecycleState.foreground) {
+    FGBGEvents.instance.stream.listen((type) async {
+      if (type == FGBGType.foreground) {
         SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
       }
     });
@@ -34,6 +34,6 @@ class ApplicationSettings {
 
     await RemoteFeatureSettings.init();
 
-    await AdvertisingCoordinator.initializeAdSdk();
+    AdvertisingCoordinator.initializeAdSdk();
   }
 }

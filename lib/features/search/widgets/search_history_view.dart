@@ -16,7 +16,7 @@ class SearchHistoryState with ChangeNotifier {
 
   late final ValueNotifier<AdInfo?> searchNatoAd = ValueNotifier(null);
 
-  StreamSubscription? _adLoadSubscription;
+  StreamSubscription? _adSubscription;
   late VoidCallback _mainTabIndexListener;
 
   AdScene scene = AdvertisingScene.searchResultsNative;
@@ -25,17 +25,20 @@ class SearchHistoryState with ChangeNotifier {
     if (tag == SearchScreen.discoveryEntryTag) {
       scene = AdvertisingScene.searchHomeNative;
     }
-    AdInfo? adInfo = AdHelper.adSceneCacheInfo[scene];
-    if(adInfo?.isNotEmpty()==true){
+    AdInfo? adInfo = AdHelper.adForScene(scene);
+    if(adInfo?.isAvailable==true){
       searchNatoAd.value = adInfo;
     }
     AdHelper.loadSceneAdIfNull(
       scene: scene,
       detailScene: AdvertisingDetailScene.searchResults,
     );
-    _adLoadSubscription = AdHelper.adLoadStatusStream.listen((adInfoInputArg) {
+    _adSubscription = AdHelper.adLifeCycleStream.listen((adInfoInputArg) {
       if (adInfoInputArg.scene == scene) {
-        if (adInfoInputArg.loadState == AdLoadStatus.loaded) {
+        if(adInfoInputArg.isRemoved){
+          searchNatoAd.value = null;
+        }
+        else if (adInfoInputArg.loadState == AdLoadStatus.loaded) {
           searchNatoAd.value = adInfoInputArg;
           searchNatoAd.notifyListeners();
         }
@@ -55,7 +58,7 @@ class SearchHistoryState with ChangeNotifier {
 
   @override
   void dispose() {
-    _adLoadSubscription?.cancel();
+    _adSubscription?.cancel();
     PrimaryNavigationScreen.selectedSection.removeListener(
       _mainTabIndexListener,
     );
