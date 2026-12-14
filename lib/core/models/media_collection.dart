@@ -24,6 +24,7 @@ enum CollectionType {
   WEB_PAGE_TYPE_PLAYLIST /*用支持music的ip调用youtube的接口搜索到的最佳搜索的顶部card*/,
   LOCKUP_CONTENT_TYPE_ALBUM,
   LOCKUP_CONTENT_TYPE_PLAYLIST,
+  LOCKUP_CONTENT_TYPE_STATION,
   //youtube end------
 }
 

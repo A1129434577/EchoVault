@@ -67,7 +67,7 @@ class CatalogState with ChangeNotifier {
         isArtistNewly = false;
       }
     });
-    AdHelper.adLoadStatusStream.listen((adInfoInputArg) {
+    AdHelper.adLifeCycleStream.listen((adInfoInputArg) {
       if (adInfoInputArg.scene == AdvertisingScene.libraryFeedNative) {
         if(adInfoInputArg.isRemoved){
           libraryNatoAd.value = null;

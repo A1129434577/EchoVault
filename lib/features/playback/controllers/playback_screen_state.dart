@@ -69,7 +69,7 @@ class PlaybackScreenState with ChangeNotifier {
       scene: AdvertisingScene.playbackNative,
       detailScene: AdvertisingDetailScene.playback,
     );
-    _adSubscription = AdHelper.adLoadStatusStream.listen((adInfoInputArg) {
+    _adSubscription = AdHelper.adLifeCycleStream.listen((adInfoInputArg) {
       if (adInfoInputArg.scene == AdvertisingScene.playbackNative) {
         if(adInfoInputArg.isRemoved){
           playNatoAd.value = null;

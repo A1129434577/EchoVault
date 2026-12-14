@@ -71,6 +71,11 @@ class DiscoveryCatalogParserKeys {
     'text',
   ];
 
+  static List groupSimpleTextPath = [
+    'title',
+    'simpleText',
+  ];
+
   static String richItemNode = 'richItemRenderer';
   static List videoIdPath = [
     'content',
@@ -405,7 +410,9 @@ class MusicCatalogParser {
         if (playlistTypeLocal ==
                 CollectionType.LOCKUP_CONTENT_TYPE_ALBUM.name ||
             playlistTypeLocal ==
-                CollectionType.LOCKUP_CONTENT_TYPE_PLAYLIST.name) {
+                CollectionType.LOCKUP_CONTENT_TYPE_PLAYLIST.name ||
+            playlistTypeLocal ==
+                CollectionType.LOCKUP_CONTENT_TYPE_STATION.name) {
           MediaCollection playlistLocal = await decodeHomePlaylist(
             nestedRecord,
             mediaOrigin: mediaOrigin,
@@ -469,12 +476,8 @@ class MusicCatalogParser {
       fileGroupMapArg,
       DiscoveryCatalogParserKeys.groupIdPath,
     );
-    mediaCollectionLocal.name =
-        ParserHelper.parse<String>(
-          fileGroupMapArg,
-          DiscoveryCatalogParserKeys.groupNamePath,
-        ) ??
-        '';
+    mediaCollectionLocal.name = ParserHelper.parse<String>(fileGroupMapArg, DiscoveryCatalogParserKeys.groupNamePath)??ParserHelper.parse<String>(fileGroupMapArg, DiscoveryCatalogParserKeys.groupSimpleTextPath)??'';
+
     List childRecords = fileGroupMapArg[SharedParserKeys.childrenNode] ?? [];
     List childEntries = await decodeHomeChildren(
       childRecords,
